@@ -1,0 +1,64 @@
+services:
+  backend:
+    container_name: instructor-chatbot-backend
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8112:8000"
+    volumes:
+      - ./backend:/app
+      # M2: Will add docs volume mount and chroma-data volume
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - REDIS_URL=redis://redis:6379
+      - FRONTEND_URL=http://localhost:5173  # M3: Will be used when frontend is added
+    depends_on:
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # M3: Frontend service will be added in Milestone 3
+  # frontend:
+  #   container_name: instructor-chatbot-frontend
+  #   build:
+  #     context: ./frontend
+  #     dockerfile: Dockerfile
+  #   ports:
+  #     - "5173:5173"
+  #   volumes:
+  #     - ./frontend/src:/app/src
+  #     - ./frontend/public:/app/public
+  #   environment:
+  #     - VITE_API_BASE_URL=http://localhost:8112
+  #   depends_on:
+  #     backend:
+  #       condition: service_healthy
+
+  redis:
+    image: redis:7-alpine
+    container_name: instructor-chatbot-redis
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  insight:
+    image: redislabs/redisinsight:latest
+    container_name: instructor-chatbot-insight
+    ports:
+      - "5550:5540"
+    environment:
+      - RI_REDIS_HOST=redis
+    depends_on:
+      redis:
+        condition: service_healthy
+
+# M2: Will add chroma-data volume for ChromaDB
