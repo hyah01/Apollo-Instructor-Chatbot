@@ -2,11 +2,12 @@
 # No part of this material may be copied, shared, reproduced, or distributed without written permission
 
 """
-Chat Endpoints
+LLM Chat Endpoint
 
 Handles chat requests and responses using LLM service and session management.
 """
 
+# Imports
 from fastapi import APIRouter, HTTPException, Depends, Request
 from pydantic import BaseModel, Field
 from typing import Optional, List, Dict
@@ -15,15 +16,17 @@ from services.llm_service import LLMService
 from services.session_service import SessionService
 from core.dependencies import get_llm_service, get_session_service
 
+# Router
 router = APIRouter()
 
 
+# Request Model
 class ChatRequest(BaseModel):
     """Request model for chat endpoint"""
     message: str = Field(..., description="User's message")
     session_id: Optional[str] = Field(None, description="Session ID for conversation history")
 
-
+# Response Model
 class ChatResponse(BaseModel):
     """Response model for chat endpoint"""
     response: str = Field(..., description="Assistant's response")
@@ -48,12 +51,14 @@ async def chat(
         raise HTTPException(status_code=400, detail="Message cannot be empty")
     
     try:
-        response_text = llm_service.handle_llm_request(request.message, session_id)
+        # Handle LLM request
+        response = llm_service.handle_llm_request(request.message, session_id)
         
+        # Return ChatResponse
         return ChatResponse(
-            response=response_text,
+            response=response.response,
             session_id=session_id,
-            sources=[]
+            sources=response.sources
         )
     
     except RuntimeError as e:

@@ -8,11 +8,14 @@ services:
       - "8112:8000"
     volumes:
       - ./backend:/app
-      # M2: Will add docs volume mount and chroma-data volume
+      - ./docs:/app/docs:ro
+      - chroma-data:/app/chroma_db
     environment:
       - OPENAI_API_KEY=${OPENAI_API_KEY}
       - REDIS_URL=redis://redis:6379
-      - FRONTEND_URL=http://localhost:5173  # M3: Will be used when frontend is added
+      - DOCS_PATH=/app/docs
+      - CHROMA_DB_PATH=/app/chroma_db
+      - FRONTEND_URL=http://localhost:5173
     depends_on:
       redis:
         condition: service_healthy
@@ -61,4 +64,5 @@ services:
       redis:
         condition: service_healthy
 
-# M2: Will add chroma-data volume for ChromaDB
+volumes:
+  chroma-data:
