@@ -80,3 +80,17 @@ async def clear_session(
         return {"message": "Session cleared successfully"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error clearing session: {str(e)}")
+
+@router.get("/chat/history/{session_id}")
+async def get_history(
+    session_id: str,
+    session_service: SessionService = Depends(get_session_service)
+) -> Dict[str, Any]:
+    """
+    Get conversation history for a session.
+    """
+    try:
+        history = session_service.get_conversation_history(session_id)
+        return {"messages": history}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error getting history: {str(e)}")

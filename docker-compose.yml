@@ -20,27 +20,28 @@ services:
       redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
-      interval: 30s
-      timeout: 10s
-      retries: 3
+      test: ["CMD", "curl", "-f", "http://localhost:8000/openapi.json"]
+      interval: 60s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 
-  # M3: Frontend service will be added in Milestone 3
-  # frontend:
-  #   container_name: instructor-chatbot-frontend
-  #   build:
-  #     context: ./frontend
-  #     dockerfile: Dockerfile
-  #   ports:
-  #     - "5173:5173"
-  #   volumes:
-  #     - ./frontend/src:/app/src
-  #     - ./frontend/public:/app/public
-  #   environment:
-  #     - VITE_API_BASE_URL=http://localhost:8112
-  #   depends_on:
-  #     backend:
-  #       condition: service_healthy
+  frontend:
+    container_name: instructor-chatbot-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    volumes:
+      - ./frontend/src:/app/src
+      - ./frontend/public:/app/public
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8112
+    depends_on:
+      backend:
+        condition: service_healthy
+    command: sh -c "npm run generate-api && npm run dev -- --host"
 
   redis:
     image: redis:7-alpine

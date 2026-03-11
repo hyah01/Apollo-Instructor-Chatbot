@@ -1,0 +1,35 @@
+{
+    "name": "instructor-chatbot-frontend",
+    "private": true,
+    "version": "0.0.1",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc && vite build",
+        "lint": "eslint . --ext ts,tsx --report-unused-disable-directives --max-warnings 0",
+        "preview": "vite preview",
+        "generate-api": "openapi-ts"
+    },
+    "dependencies": {
+        "@hey-api/client-axios": "^0.7.0",
+        "@tanstack/react-query": "^5.68.0",
+        "axios": "^1.8.3",
+        "react": "^19.0.0",
+        "react-dom": "^19.0.0",
+        "react-markdown": "^9.0.1",
+        "remark-gfm": "^4.0.0"
+    },
+    "devDependencies": {
+        "@hey-api/openapi-ts": "^0.67.2",
+        "@types/react": "^19.0.10",
+        "@types/react-dom": "^19.0.4",
+        "@typescript-eslint/eslint-plugin": "^8.26.1",
+        "@typescript-eslint/parser": "^8.26.1",
+        "@vitejs/plugin-react": "^4.3.4",
+        "eslint": "^9.22.0",
+        "eslint-plugin-react-hooks": "^5.2.0",
+        "eslint-plugin-react-refresh": "^0.4.19",
+        "typescript": "^5.8.2",
+        "vite": "^6.2.2"
+    }
+}
