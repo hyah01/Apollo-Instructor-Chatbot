@@ -3,6 +3,14 @@
 No part of this material may be copied, shared, reproduced, or distributed without written permission 
 */
 
+/**
+ * Root Application Component
+ * 
+ * Serves as the top-level container for the Instructor Chatbot application.
+ * Renders the main ChatInterface component within a container div that
+ * provides full viewport coverage.
+ */
+
 import React from 'react'
 import {ChatInterface} from './components/ChatInterface'
 import './App.css'

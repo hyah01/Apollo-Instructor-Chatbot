@@ -3,13 +3,29 @@
 No part of this material may be copied, shared, reproduced, or distributed without written permission 
 */
 
-/* Reset default styles */
+/**
+ * Global Styles and CSS Reset
+ * 
+ * Provides base styling for the entire application including CSS reset,
+ * typography defaults, and global layout constraints.
+ */
+
+/* ==========================================================================
+   CSS Reset
+   ========================================================================== */
+
+/* Universal box-sizing reset for consistent sizing calculations */
 * {
     margin: 0;
     padding: 0;
     box-sizing: border-box;
 }
 
+/* ==========================================================================
+   Body Styles
+   ========================================================================== */
+
+/* Base body styling with system font stack and dark theme background */
 body {
     margin: 0;
     padding: 0;

@@ -3,7 +3,19 @@
 No part of this material may be copied, shared, reproduced, or distributed without written permission 
 */
 
-/* Space-themed dark blue color palette */
+/**
+ * ChatInterface Styles
+ * 
+ * Comprehensive styling for the chat interface including color palette,
+ * layout, message bubbles, input areas, and interactive components.
+ * Uses a space-themed dark blue color scheme with modern UI patterns.
+ */
+
+/* ==========================================================================
+   CSS Custom Properties (Color Palette)
+   ========================================================================== */
+
+/* Space-themed dark blue color palette for consistent theming */
 :root {
     --space-dark: #0a0e27;
     --space-blue: #1a1f3a;
@@ -18,6 +30,11 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     --space-glow: rgba(74, 158, 255, 0.3);
 }
 
+/* ==========================================================================
+   Layout Components
+   ========================================================================== */
+
+/* Main chat interface container with full viewport coverage */
 .chat-interface {
     display: flex;
     flex-direction: column;
@@ -27,6 +44,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     color: var(--space-text);
 }
 
+/* Content area wrapper for flex layout */
 .chat-content {
     display: flex;
     flex: 1;
@@ -40,6 +58,11 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     overflow: hidden;
 }
 
+/* ==========================================================================
+   Message List Styles
+   ========================================================================== */
+
+/* Scrollable container for chat messages */
 .message-list {
     flex: 1;
     overflow-y: auto;
@@ -54,6 +77,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     margin-right: auto;
 }
 
+/* Custom scrollbar styling for message list */
 .message-list::-webkit-scrollbar {
     width: 8px;
 }
@@ -72,6 +96,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     background: var(--space-accent-hover);
 }
 
+/* Empty state welcome message styling */
 .message-list-empty {
     display: flex;
     flex-direction: column;
@@ -96,14 +121,21 @@ No part of this material may be copied, shared, reproduced, or distributed witho
 .message-list-empty p {
     font-size: 1.1rem;
     opacity: 0.8;
+    margin-bottom: 1rem;
 }
 
+/* ==========================================================================
+   Message Bubble Styles
+   ========================================================================== */
+
+/* Individual message container with fade-in animation */
 .message {
     margin-bottom: 1.5rem;
     animation: fadeIn 0.3s ease-in;
     width: 100%;
 }
 
+/* Fade-in animation for new messages */
 @keyframes fadeIn {
     from {
         opacity: 0;
@@ -129,29 +161,40 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     box-shadow: 0 6px 16px var(--space-shadow);
 }
 
+/* User message bubble - right-aligned with accent gradient */
 .message-bubble-user {
     background: linear-gradient(135deg, var(--space-accent) 0%, var(--space-accent-hover) 100%);
     color: white;
     margin-left: auto;
-    text-align: right;
+    text-align: left;
     border: 1px solid rgba(255, 255, 255, 0.1);
 }
 
+/* Assistant message bubble - left-aligned with subtle background */
 .message-bubble-assistant {
     background: rgba(26, 31, 58, 0.6);
     color: var(--space-text);
     border: 1px solid var(--space-border);
 }
 
+/* ==========================================================================
+   Message Content Styles
+   ========================================================================== */
+
+/* Message text content container */
 .message-content {
-    margin-bottom: 0.75rem;
     line-height: 1.6;
+}
+
+.message-content:not(:last-child) {
+    margin-bottom: 0.75rem;
 }
 
 .message-content p {
     margin: 0.5rem 0;
 }
 
+/* Inline code styling with dark background and accent border */
 .message-content code {
     background: rgba(0, 0, 0, 0.5);
     padding: 0.25rem 0.5rem;
@@ -163,6 +206,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     font-weight: 500;
 }
 
+/* Code block styling with syntax highlighting support */
 .message-content pre {
     background: rgba(0, 0, 0, 0.7);
     padding: 1.25rem;
@@ -186,6 +230,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     opacity: 0.6;
 }
 
+/* Code block content - reset inline code styles */
 .message-content pre code {
     background: transparent;
     padding: 0;
@@ -196,6 +241,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     display: block;
 }
 
+/* Heading styles with accent color and spacing */
 .message-content h1,
 .message-content h2,
 .message-content h3,
@@ -209,6 +255,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     line-height: 1.3;
 }
 
+/* H1 specific styling with bottom border */
 .message-content h1 {
     font-size: 1.75rem;
     border-bottom: 2px solid var(--space-border);
@@ -216,12 +263,14 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     margin-top: 0;
 }
 
+/* H2 specific styling with subtle border */
 .message-content h2 {
     font-size: 1.5rem;
     border-bottom: 1px solid var(--space-border);
     padding-bottom: 0.25rem;
 }
 
+/* H3-H6 size variations */
 .message-content h3 {
     font-size: 1.25rem;
 }
@@ -235,6 +284,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     line-height: 1.7;
 }
 
+/* List styling with accent-colored markers */
 .message-content ul,
 .message-content ol {
     margin: 0.75rem 0;
@@ -250,6 +300,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     color: var(--space-accent);
 }
 
+/* Link styling with hover effects */
 .message-content a {
     color: var(--space-accent);
     text-decoration: none;
@@ -262,6 +313,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     border-bottom-color: var(--space-accent-hover);
 }
 
+/* Blockquote styling with left border accent */
 .message-content blockquote {
     border-left: 4px solid var(--space-accent);
     padding-left: 1.25rem;
@@ -274,12 +326,14 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     border-radius: 0 6px 6px 0;
 }
 
+/* Horizontal rule styling */
 .message-content hr {
     border: none;
     border-top: 2px solid var(--space-border);
     margin: 1.5rem 0;
 }
 
+/* Table styling with bordered cells */
 .message-content table {
     width: 100%;
     border-collapse: collapse;
@@ -289,6 +343,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     overflow: hidden;
 }
 
+/* Table header and cell styling */
 .message-content th,
 .message-content td {
     padding: 0.75rem;
@@ -305,12 +360,27 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     background: rgba(26, 31, 58, 0.3);
 }
 
+/* ==========================================================================
+   Message Metadata Styles
+   ========================================================================== */
+
+/* Timestamp display with reduced opacity */
 .message-timestamp {
     font-size: 0.75rem;
     opacity: 0.6;
     margin-top: 0.5rem;
 }
 
+.message-bubble-user .message-content {
+    white-space: pre-wrap;
+    word-wrap: break-word;
+}
+
+/* ==========================================================================
+   Source Citations Styles
+   ========================================================================== */
+
+/* Source citations container with top border separator */
 .sources {
     margin-top: 0.75rem;
     padding-top: 0.75rem;
@@ -326,6 +396,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     letter-spacing: 0.5px;
 }
 
+/* Individual source citation card */
 .source {
     font-size: 0.8rem;
     margin-top: 0.5rem;
@@ -352,6 +423,11 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     font-size: 0.75rem;
 }
 
+/* ==========================================================================
+   Loading Indicator Styles
+   ========================================================================== */
+
+/* Loading indicator container with spinner and message */
 .loading-indicator {
     display: flex;
     align-items: center;
@@ -360,6 +436,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     color: var(--space-text-muted);
 }
 
+/* Animated loading spinner */
 .spinner {
     width: 24px;
     height: 24px;
@@ -369,6 +446,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     animation: spin 1s linear infinite;
 }
 
+/* Spinner rotation animation */
 @keyframes spin {
     0% { transform: rotate(0deg); }
     100% { transform: rotate(360deg); }
@@ -378,6 +456,11 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     font-style: italic;
 }
 
+/* ==========================================================================
+   Error Display Styles
+   ========================================================================== */
+
+/* Error banner with gradient background and left border accent */
 .error-display {
     padding: 1rem 1.5rem;
     background: linear-gradient(135deg, rgba(255, 87, 87, 0.2) 0%, rgba(255, 87, 87, 0.1) 100%);
@@ -389,6 +472,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     border-left: 4px solid #ff5757;
 }
 
+/* Error message content container */
 .error-content {
     display: flex;
     align-items: center;
@@ -400,11 +484,13 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     font-size: 1.25rem;
 }
 
+/* Error action buttons container */
 .error-actions {
     display: flex;
     gap: 0.75rem;
 }
 
+/* Error action button base styles */
 .error-retry,
 .error-dismiss {
     padding: 0.5rem 1rem;
@@ -415,6 +501,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     transition: all 0.2s ease;
 }
 
+/* Retry button with accent gradient */
 .error-retry {
     background: var(--space-accent);
     color: white;
@@ -425,6 +512,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     transform: translateY(-1px);
 }
 
+/* Dismiss button with subtle styling */
 .error-dismiss {
     background: rgba(255, 255, 255, 0.1);
     color: var(--space-text);
@@ -435,6 +523,11 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     background: rgba(255, 255, 255, 0.2);
 }
 
+/* ==========================================================================
+   Input Section Styles
+   ========================================================================== */
+
+/* Input area container with backdrop blur and top border */
 .input-section {
     padding: 1.5rem;
     background: rgba(26, 31, 58, 0.8);
@@ -444,6 +537,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     justify-content: center;
 }
 
+/* Input container with flex layout for course selector and message input */
 .input-container {
     display: flex;
     gap: 0.75rem;
@@ -452,6 +546,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     width: 100%;
 }
 
+/* Message input form with flex layout */
 .message-input-form {
     display: flex;
     gap: 0.75rem;
@@ -459,21 +554,27 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     flex: 1;
 }
 
+/* Textarea input with auto-resize and custom scrollbar */
 .message-input {
     flex: 1;
     padding: 1rem 1.25rem;
     border: 2px solid var(--space-border);
     border-radius: 12px;
-    resize: vertical;
+    resize: none;
     min-height: 50px;
-    max-height: 150px;
+    max-height: 200px;
     background: rgba(10, 14, 39, 0.6);
     color: var(--space-text);
     font-size: 1rem;
     font-family: inherit;
     transition: all 0.3s ease;
+    white-space: pre-wrap;
+    word-wrap: break-word;
+    overflow-y: auto;
+    line-height: 1.5;
 }
 
+/* Input focus state with glow effect */
 .message-input:focus {
     outline: none;
     border-color: var(--space-accent);
@@ -490,6 +591,28 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     cursor: not-allowed;
 }
 
+/* Custom scrollbar for textarea */
+.message-input::-webkit-scrollbar {
+    width: 6px;
+}
+
+.message-input::-webkit-scrollbar-track {
+    background: rgba(26, 31, 58, 0.3);
+    border-radius: 3px;
+}
+
+.message-input::-webkit-scrollbar-thumb {
+    background: var(--space-accent);
+    border-radius: 3px;
+    opacity: 0.6;
+}
+
+.message-input::-webkit-scrollbar-thumb:hover {
+    background: var(--space-accent-hover);
+    opacity: 0.8;
+}
+
+/* Send button with gradient background and hover effects */
 .send-button {
     padding: 1rem 2rem;
     background: linear-gradient(135deg, var(--space-accent) 0%, var(--space-accent-hover) 100%);
@@ -520,6 +643,11 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     opacity: 0.6;
 }
 
+/* ==========================================================================
+   Course Selector Styles
+   ========================================================================== */
+
+/* Course selector container */
 .course-selector {
     display: flex;
     align-items: center;
@@ -538,6 +666,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     border-width: 0;
 }
 
+/* Course select dropdown with custom styling */
 .course-select {
     width: 140px;
     padding: 0.625rem 0.875rem;
@@ -567,12 +696,18 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     border-color: var(--space-accent-hover);
 }
 
+/* Dropdown option styling */
 .course-select option {
     background: var(--space-blue);
     color: var(--space-text);
     padding: 0.5rem;
 }
 
+/* ==========================================================================
+   Header Styles
+   ========================================================================== */
+
+/* Application header with backdrop blur and border */
 .header {
     padding: 1.5rem 2rem;
     border-bottom: 2px solid var(--space-border);
@@ -581,17 +716,20 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     box-shadow: 0 2px 8px var(--space-shadow);
 }
 
+/* Header content container with max-width constraint */
 .header-content {
     max-width: 1400px;
     margin: 0 auto;
 }
 
+/* Logo container with flex layout */
 .header-logo {
     display: flex;
     align-items: center;
     gap: 1.25rem;
 }
 
+/* Logo image container with circular background */
 .logo-image {
     width: 56px;
     height: 56px;
@@ -604,6 +742,7 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     box-shadow: 0 4px 12px var(--space-shadow);
 }
 
+/* Logo text with gradient effect */
 .logo-text {
     font-size: 1.75rem;
     margin: 0;
@@ -614,9 +753,40 @@ No part of this material may be copied, shared, reproduced, or distributed witho
     font-weight: 700;
 }
 
+/* Logo subtitle with muted color */
 .logo-text-subtitle {
     font-size: 0.95rem;
     color: var(--space-text-muted);
     margin: 0.25rem 0 0 0;
     font-weight: 400;
 }
+
+.header-content {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+/* Clear chat button with warning color scheme */
+.clear-chat-button {
+    padding: 0.75rem 1.5rem;
+    background: rgba(255, 87, 87, 0.2);
+    color: #ff8a8a;
+    border: 2px solid rgba(255, 87, 87, 0.4);
+    border-radius: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 0.9rem;
+    transition: all 0.2s ease;
+    font-family: inherit;
+}
+
+.clear-chat-button:hover {
+    background: rgba(255, 87, 87, 0.3);
+    border-color: rgba(255, 87, 87, 0.6);
+    transform: translateY(-1px);
+    box-shadow: 0 4px 12px rgba(255, 87, 87, 0.2);
+}
+

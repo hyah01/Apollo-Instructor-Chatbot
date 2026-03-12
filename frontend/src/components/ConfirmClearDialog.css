@@ -1,0 +1,105 @@
+/*
+© 2026 TechEmpower. All rights reserved.
+No part of this material may be copied, shared, reproduced, or distributed without written permission 
+*/
+
+.confirm-clear-overlay {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 1000;
+    animation: fadeIn 0.2s ease-in;
+}
+
+.confirm-clear-dialog {
+    background: linear-gradient(135deg, var(--space-blue) 0%, var(--space-blue-light) 100%);
+    border: 2px solid var(--space-border);
+    border-radius: 16px;
+    padding: 2rem;
+    max-width: 400px;
+    width: 90%;
+    box-shadow: 0 8px 32px var(--space-shadow);
+    backdrop-filter: blur(10px);
+    animation: slideUp 0.3s ease-out;
+}
+
+@keyframes fadeIn {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.confirm-clear-title {
+    font-size: 1.5rem;
+    font-weight: 700;
+    margin: 0 0 1rem 0;
+    color: var(--space-text);
+    background: linear-gradient(135deg, var(--space-accent) 0%, var(--space-accent-hover) 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.confirm-clear-message {
+    color: var(--space-text-muted);
+    margin: 0 0 2rem 0;
+    line-height: 1.6;
+    font-size: 1rem;
+}
+
+.confirm-clear-dialog-buttons {
+    display: flex;
+    gap: 1rem;
+    justify-content: flex-end;
+}
+
+.confirm-clear-button {
+    padding: 0.75rem 1.5rem;
+    border: none;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 1rem;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    font-family: inherit;
+}
+
+.confirm-clear-button-cancel {
+    background: rgba(255, 255, 255, 0.1);
+    color: var(--space-text);
+    border: 1px solid var(--space-border);
+}
+
+.confirm-clear-button-cancel:hover {
+    background: rgba(255, 255, 255, 0.2);
+    transform: translateY(-1px);
+}
+
+.confirm-clear-button-confirm {
+    background: linear-gradient(135deg, #ff5757 0%, #ff7878 100%);
+    color: white;
+    box-shadow: 0 4px 12px rgba(255, 87, 87, 0.3);
+}
+
+.confirm-clear-button-confirm:hover {
+    background: linear-gradient(135deg, #ff4545 0%, #ff6767 100%);
+    transform: translateY(-1px);
+    box-shadow: 0 6px 16px rgba(255, 87, 87, 0.4);
+}

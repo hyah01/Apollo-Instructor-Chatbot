@@ -3,28 +3,40 @@
 No part of this material may be copied, shared, reproduced, or distributed without written permission 
 */
 
+/**
+ * ErrorDisplay Component
+ * 
+ * Displays error messages with user-friendly formatting and provides
+ * actions to dismiss the error or retry the failed operation.
+ * Only renders when an error is present.
+ */
+
 import React from "react";
 
-/*
-Interface for the ErrorDisplay component props.
-*/
+/**
+ * Props for the ErrorDisplay component.
+ */
 interface ErrorDisplayProps {
     error: string | null;
     onDismiss: () => void;
     onRetry?: () => void;
 }
 
-/*
-Component that displays an error message.
-*/
+/**
+ * ErrorDisplay Component
+ * 
+ * Renders an error banner with message, dismiss button, and optional
+ * retry button. Returns null if no error is present.
+ * 
+ * @param props - Component props containing error state and handlers
+ * @returns Rendered error display or null
+ */
 export const ErrorDisplay: React.FC<ErrorDisplayProps> = ({
     error,
     onDismiss,
     onRetry
 }) => {
-    /*
-    * Renders the error display.
-    */
+    // Don't render anything if there's no error
     if (!error) return null;
 
     return (

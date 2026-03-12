@@ -29,6 +29,8 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
+DISTANCE_THRESHOLD = 1.5
+
 # RAG Service Class
 class RAGService:
     """
@@ -320,7 +322,35 @@ class RAGService:
                 # Filter by course_id if provided
                 where={"course_id": course_id} if course_id else None
             )
-            return results
+            
+            if results.get('distances') and len(results['distances']) > 0:
+                distances = results['distances'][0]  # Get distances for the first (and only) query
+                
+                # Find indices where distance < DISTANCE_THRESHOLD
+                valid_indices = [
+                    i for i, distance in enumerate(distances) 
+                    if distance < DISTANCE_THRESHOLD
+                ]
+                
+                # Filter all lists in results using valid_indices
+                filtered_results = {}
+                for key, value_list in results.items():
+                    if value_list and len(value_list) > 0 and isinstance(value_list[0], list):
+                        # Filter the inner list (index 0) using valid_indices
+                        filtered_results[key] = [
+                            [value_list[0][i] for i in valid_indices]
+                        ]
+                    else:
+                        # Keep original structure if not a nested list
+                        filtered_results[key] = value_list
+            else:
+                # No distances available, return original structure
+                filtered_results = results.copy()
+            
+
+            logger.info(f"Filtered Results: {filtered_results}")
+            return filtered_results
+            
         except Exception as e:
             logger.error(f"Error retrieving documents for query={query}, error={e}")
             return []

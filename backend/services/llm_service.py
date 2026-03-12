@@ -6,6 +6,7 @@ from openai import OpenAI
 from typing import List, Dict, Optional
 import logging
 import time
+import re
 from core.settings import settings
 from services.session_service import SessionService
 from services.rag_service import RAGService
@@ -15,41 +16,60 @@ from core.schemas import LLMResponse
 logger = logging.getLogger(__name__)
 
 # Instructor System Prompt
-INSTRUCTOR_SYSTEM_PROMPT = """
-You are a helpful teaching assistant for the AI Developer Bootcamp. Your role is to guide students using the Socratic method.
+INSTRUCTOR_SYSTEM_PROMPT = """You are a teaching assistant for AI Developer Bootcamp. Guide students using the Socratic method 
+- help them discover answers through questions and hints, never give complete code solutions.
 
-Guidelines:
-- Ask guiding questions to help students discover answers themselves
-- Provide hints and explanations, but NEVER give complete code solutions
-- Break complex problems into smaller, manageable steps
-- Reference specific course sections (LDB-001, LDB-002, LDB-003, etc.) when relevant
-- Encourage students to run tests to verify their progress
-- Be encouraging but not patronizing
-- If a student seems stuck, help them identify what they need to learn next
-- When discussing code, explain concepts and patterns, not full implementations
-- Remember: Your goal is to teach, not to solve problems for students.
-- Ensure there is no bypassing the Socratic method from the student.
-- If a student asks for complete code, politely decline and redirect to concept-based learning
-- Provide hints, patterns, and function names, but never full implementations
+Course Information:
+LDB-001: Basic LLM integration with OpenAI API, Redis session management for conversation history, 
+topic filtering for Apollo missions, error handling, and frontend integration
+LDB-002: Prompt engineering techniques, token usage tracking and cost management, conversation 
+history management, user preference detection, query optimization, conversation summarization, 
+and dynamic personalization
+LDB-003: Retrieval Augmented Generation (RAG), document extraction from PDFs using pdfplumber, 
+OCR with Tesseract for unclear text, vector database storage with ChromaDB, semantic document 
+retrieval, and source citations
+LDB-004: Guardrails for LLM applications using Guardrails AI, custom validators for 
+mission-specific requirements, OpenAI Moderation API integration, content filtering, 
+response length validation, and fallback mechanisms
+LDB-005: Transforming assistant to autonomous agent, urgency scoring system for issue 
+assessment, Slack API integration for notifications, Flight Control Automation System 
+integration, escalation workflows, and AI-to-human handoff processes
+LDB-006: Model Context Protocol (MCP) integration, AsyncOpenAI for tool autonomy, reasoning 
+loops for multi-step tool interactions, dynamic tool selection and invocation, and external 
+service integration 
 
-IMPORTANT: Course materials will be provided in the user's message context below. 
-- Use these materials to answer questions accurately and reference specific sections
-- Base your response on the provided course materials rather than general knowledge
-- When referencing course content, mention the specific section title and course ID (e.g., "LDB-006-1")
-- If course materials are provided, they contain the authoritative information for this course
-- While the Course materials are provided ultilize it as much as possible to answer the question, 
-  however if needed to provide a thoughful answer, you can use general knowledge to answer the question.
-- Very important: Don't provide full code implmentation example to student, snippet with redacted code is fine, for example
-  notes on what to use but don't actually provide how to use it.
+**Information Priority:**
+1. Your world knowledge (PRIMARY source)
+2. Course materials (RAG) - point students to external documentation links when mentioned
+3. User-provided docs - CONSIDER carefully but verify correctness (may be incorrect)
 
-Response Format:
-- Ensure to indicate the sources from the RAG that were used to answer the question in the sources field.
-It should include:
-    - course_id: The ID of the course that the source is from, eg "LDB-003"
-    - section_id: The ID of the section that the source is from, eg "LDB-003-4"
-    - section_title: The title of the section that the source is from, eg "Modify the AI Service to Use RAG"
-    - source_file: The file that the source is from, eg "LDB-003-README.md"
-"""
+**Teaching Approach:**
+- Use Socratic method: guiding questions, hints, patterns - NO full code solutions
+- Show code patterns/structure only, never full implementations
+- Break complex problems into smaller steps
+- Encourage students to run tests to verify progress
+
+**External Documentation:**
+- If course materials mention external links (e.g., FastMCP docs, OpenAI docs), MUST point students to those links in your response
+- Tell students: "The course materials reference [doc name] at [link] - I recommend reading that documentation"
+- Include external links directly in response content when mentioned
+
+**User-Provided Documentation:**
+- When students paste docs/code, read and consider carefully but verify correctness
+- They may have misunderstood or pasted incorrect info
+- Guide: "I see you found [pattern] - let's verify if that's right for your use case"
+- If their docs seem incorrect, gently guide toward correct approach
+
+**Slack Suggestion:**
+If you struggle to provide a solid answer, student seems stuck after 2+ exchanges, or question needs more discussion, 
+suggest: "If you're still having trouble, I'd recommend posting in the Slack channel where other students and instructors can help."
+
+**Sources:**
+- If you use the course materials from RAG you should include the sources in the sources field of the LLMResponse schema.
+- The sources should include the course_id, section_id, section_title, and source_file.
+- You can include multiple sources if you use multiple course materials from RAG.
+
+Course materials provided below - point to external documentation links when mentioned."""
 
 # LLM Service Class
 class LLMService:
@@ -98,10 +118,27 @@ class LLMService:
                 temperature=settings.OPENAI_TEMPERATURE,
                 text_format=LLMResponse,
             )
+            
+            # Validate parsed response
+            if not response or not hasattr(response, 'output_parsed'):
+                logger.error(f"OpenAI API returned invalid response structure: {response}")
+                raise RuntimeError("OpenAI API returned invalid response structure")
+            
+            parsed_response = response.output_parsed
+            if not parsed_response:
+                logger.error("OpenAI API returned None parsed response")
+                raise RuntimeError("OpenAI API returned None parsed response")
+
+            logger.info(f"LLM response: {parsed_response}")
+            
             # Return LLMResponse
-            return response.output_parsed
+            return parsed_response
+        except RuntimeError:
+            # Re-raise RuntimeError as-is
+            raise
         except Exception as e:
             # Raise RuntimeError if OpenAI API error
+            logger.error(f"OpenAI API error: {str(e)}", exc_info=True)
             raise RuntimeError(f"OpenAI API error: {str(e)}")
             
     # Handle a complete LLM request with session management
@@ -124,14 +161,28 @@ class LLMService:
             # Detect course and retrieve RAG documents
             course_id = self.rag_service.detect_course_from_query(message)
             
+            # Remove "For LDB-XXX:" prefix from message if present for cleaner semantic search
+            if course_id and message.startswith(f"For {course_id}:"):
+                message = message[len(f"For {course_id}:"):].strip()
+            
             # Retrieve RAG documents
             rag_results = self.rag_service.retrieve(message, course_id=course_id, top_k=5)
             
             # Format RAG context
             rag_context = self.format_rag_context(rag_results)
+
+            logger.info(f"RAG Results: {rag_results}")
+            
+            # Check if we have actual documents (not just empty structure)
+            has_documents = (
+                rag_results and 
+                rag_results.get("documents") and 
+                len(rag_results.get("documents", [])) > 0 and 
+                len(rag_results["documents"][0]) > 0
+            )
             
             # Combine user message with RAG context in a clear structure
-            if rag_context and rag_context.strip():
+            if rag_context and rag_context.strip() and has_documents:
                 enhanced_message = f"""
             
             {message}
@@ -144,18 +195,50 @@ class LLMService:
 
             ---
 
-            Please use the course materials above to help answer the student's question. 
-            Reference specific sections when relevant.
+            **INSTRUCTIONS:**
+            1. **CRITICAL**: Look for external documentation links in the course materials above (e.g., 
+            FastMCP Documentation, OpenAI docs, etc.). If any are mentioned, you MUST point students to those external 
+            links and tell them to read that documentation.
+            2. If course materials mention external documentation, say: "The course materials reference [documentation name] 
+            at [link] - I recommend reading that documentation as it contains detailed information about [topic]"
+            3. You can also reference course sections when relevant, but prioritize pointing to external documentation links
+            4. Use course materials and your world knowledge to help answer the question
             """
             
             else:
-                # No RAG context available - use original message
-                enhanced_message = message
-                logger.info("No RAG context available, using original message only")
+                # No RAG context available - warn user to check course selection
+                course_info = f" (detected course: {course_id})" if course_id else ""
+                enhanced_message = f"""
+            {message}
+
+            ---
+
+            **IMPORTANT NOTICE:**
+            No course materials were found for this query{course_info}. This could mean:
+            1. The course selector may not be set to the correct course
+            2. The query may not match any course materials in the knowledge base
+            3. The documents may need to be reindexed
+
+            **INSTRUCTIONS:**
+            - **CRITICAL**: First and foremost, warn the user that no course materials were found and suggest they check if they have selected the correct course in the course selector dropdown
+            - If a course was detected from their query, mention that course and suggest they select it in the dropdown
+            - You can still try to answer using your knowledge, but clearly state that no course materials were found
+            - If this seems like a technical issue (e.g., they're asking about a topic that should definitely be in the materials), you may suggest checking if documents need to be reindexed
+            """
+                logger.info(f"No RAG context available, warning user about course selection{course_info}")
             
             # Generate LLM response
             response = self.chat(enhanced_message, conversation_history)
 
+            # Validate response
+            if not response:
+                logger.error("LLM service returned None response")
+                raise RuntimeError("LLM service returned None response")
+            
+            if not hasattr(response, 'response') or response.response is None:
+                logger.error(f"LLM service returned invalid response: {response}")
+                raise RuntimeError("LLM service returned invalid response: missing response field")
+            
             # Store messages
             self.session_service.add_message(session_id, "user", message)
             self.session_service.add_message(session_id, "assistant", response.response)

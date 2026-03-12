@@ -3,20 +3,32 @@
 No part of this material may be copied, shared, reproduced, or distributed without written permission 
 */
 
+/**
+ * CourseSelector Component
+ * 
+ * Provides a dropdown selector for filtering chat messages by course.
+ * When a course is selected, all messages are prefixed with course context
+ * to help the assistant provide course-specific responses.
+ */
+
 import React from 'react';
 
-/*
-Interface for the CourseSelector component props.
-*/
+/**
+ * Props for the CourseSelector component.
+ */
 interface CourseSelectorProps {
     selectedCourse: string | null;
     onCourseChange: (course: string | null) => void;
     courses: string[];
 }
 
-/*
-Constant list of courses that are available to be selected.
-*/
+/**
+ * Available course identifiers for selection.
+ * 
+ * @remarks
+ * These course IDs are used to provide context to the chat API
+ * when filtering or focusing responses on specific course materials.
+ */
 export const COURSES = [
     'LDB-001',
     'LDB-002',
@@ -26,17 +38,20 @@ export const COURSES = [
     'LDB-006'
 ]
 
-/*
-Component that allows the user to select a course.
-*/
+/**
+ * CourseSelector Component
+ * 
+ * Renders a dropdown select element for choosing a course filter.
+ * Selecting "All Courses" removes the filter (sets to null).
+ * 
+ * @param props - Component props for course selection state
+ * @returns Rendered course selector dropdown
+ */
 export const CourseSelector: React.FC<CourseSelectorProps> = ({
     selectedCourse,
     onCourseChange,
     courses = COURSES
 }) => {
-    /*
-    * Renders the course selector.
-    */
     return (
         <div className='course-selector'>
             <label htmlFor="course-select" className="sr-only">Filter by Course</label>

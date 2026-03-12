@@ -3,15 +3,33 @@
 No part of this material may be copied, shared, reproduced, or distributed without written permission 
 */
 
+/**
+ * Header Component
+ * 
+ * Displays the application header with logo, title, subtitle, and
+ * a clear chat button. Provides consistent branding and navigation
+ * across the application.
+ */
+
 import React from 'react';
 
-/*
-Component that displays the header.
-*/
-export const Header: React.FC = () => {
-    /*
-    * Renders the header.
-    */
+/**
+ * Props for the Header component.
+ */
+interface HeaderProps {
+    onClearChat: () => void;
+}
+
+/**
+ * Header Component
+ * 
+ * Renders the top navigation bar with application branding and
+ * chat management controls.
+ * 
+ * @param props - Component props containing clear chat handler
+ * @returns Rendered header element
+ */
+export const Header: React.FC<HeaderProps> = ({ onClearChat }) => {
     return (
         <header className="header">
             <div className="header-content">
@@ -24,6 +42,11 @@ export const Header: React.FC = () => {
                         <p className="logo-text-subtitle">Ask questions about the course materials</p>
                     </div>
                 </div>
+                {onClearChat && (
+                    <button className="clear-chat-button" onClick={onClearChat} title="Clear Chat History">
+                        Clear Chat
+                    </button>
+                )}
             </div>
         </header>
     )

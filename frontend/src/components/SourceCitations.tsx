@@ -3,23 +3,35 @@
 No part of this material may be copied, shared, reproduced, or distributed without written permission 
 */
 
+/**
+ * SourceCitations Component
+ * 
+ * Displays source citations for assistant messages, showing which
+ * course materials were referenced to generate the response.
+ * Provides transparency about the information sources used.
+ */
+
 import React from 'react';
 import type { Source } from '../types/message';
 
-/*
-Interface for the SourceCitations component props.
-*/
+/**
+ * Props for the SourceCitations component.
+ */
 interface SourceCitationsProps {
     sources: Source[];
 }
 
-/*
-Component that displays the source citations.
-*/
+/**
+ * SourceCitations Component
+ * 
+ * Renders a list of source citations with course, section, and file
+ * information. Returns null if no sources are provided.
+ * 
+ * @param props - Component props containing array of source citations
+ * @returns Rendered source citations list or null
+ */
 export const SourceCitations: React.FC<SourceCitationsProps> = ({ sources }) => {
-    /*
-    * Renders the source citations.
-    */
+    // Don't render if sources array is empty or undefined
     if (!sources || sources.length === 0) return null;
 
     return (

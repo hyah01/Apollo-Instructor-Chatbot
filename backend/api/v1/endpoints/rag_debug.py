@@ -64,7 +64,7 @@ def search_documents(
     
     # Format results
     formatted_results = []
-    if results and results.get("documents"):
+    if results and results.get("documents") and len(results["documents"]) > 0 and len(results["documents"][0]) > 0:
         docs = results["documents"][0]
         metas = results["metadatas"][0]
         distances = results.get("distances", [[]])[0]

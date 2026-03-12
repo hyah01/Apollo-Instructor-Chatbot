@@ -54,42 +54,54 @@ async def chat(
         # Handle LLM request
         response = llm_service.handle_llm_request(request.message, session_id)
         
+        # Validate response
+        if not response:
+            raise HTTPException(status_code=500, detail="LLM service returned None response")
+        
+        if not hasattr(response, 'response') or response.response is None:
+            raise HTTPException(status_code=500, detail="LLM service returned invalid response: missing response field")
+        
         # Return ChatResponse
         return ChatResponse(
             response=response.response,
             session_id=session_id,
-            sources=response.sources
+            sources=response.sources if hasattr(response, 'sources') and response.sources else []
         )
     
+    except HTTPException:
+        # Re-raise HTTP exceptions as-is
+        raise
     except RuntimeError as e:
         raise HTTPException(status_code=500, detail=f"LLM service error: {str(e)}")
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Unexpected error: {str(e)}")
 
 
-@router.delete("/chat/{session_id}")
+@router.delete("/chat")
 async def clear_session(
-    session_id: str,
+    req: Request,
     session_service: SessionService = Depends(get_session_service)
 ) -> Dict[str, str]:
     """
-    Clear conversation history for a session.
+    Clear conversation history for the current session.
     """
     try:
+        session_id = req.state.session_id
         session_service.clear_session(session_id)
         return {"message": "Session cleared successfully"}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Error clearing session: {str(e)}")
 
-@router.get("/chat/history/{session_id}")
+@router.get("/chat/history")
 async def get_history(
-    session_id: str,
+    req: Request,
     session_service: SessionService = Depends(get_session_service)
-) -> Dict[str, Any]:
+) -> Dict[str, List[Dict[str, str]]]:
     """
-    Get conversation history for a session.
+    Get conversation history for the current session.
     """
     try:
+        session_id = req.state.session_id
         history = session_service.get_conversation_history(session_id)
         return {"messages": history}
     except Exception as e:
