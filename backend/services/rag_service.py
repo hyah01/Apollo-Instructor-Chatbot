@@ -1,14 +1,8 @@
 # © 2026 TechEmpower. All rights reserved.
 # No part of this material may be copied, shared, reproduced, or distributed without written permission
 
-"""
-RAG Service
+"""RAG service - handles document ingestion, embedding, and semantic retrieval."""
 
-Retrieval Augmented Generation service for course document search.
-Handles document ingestion, embedding generation, and semantic retrieval.
-"""
-
-# Imports
 import os
 import re
 import json
@@ -24,60 +18,42 @@ import logging
 
 from core.settings import settings
 
-# Configure logging
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 logger.setLevel(logging.INFO)
 
-DISTANCE_THRESHOLD = 1.5
 
-# RAG Service Class
+DISTANCE_THRESHOLD = settings.DISTANCE_THRESHOLD
+
+
 class RAGService:
-    """
-    Service for RAG (Retrieval Augmented Generation) operations.
-    """
+    """RAG service for course document search and retrieval."""
     
-    # Initialize RAG Service
     def __init__(self):
-        """
-        Initialize RAG service with ChromaDB client and OpenAI client.
-        """
-        # Initialize docs path
+        """Initialize ChromaDB and OpenAI clients."""
         self.docs_path = Path(settings.DOCS_PATH)
         self.hash_file_path = Path(settings.CHROMA_DB_PATH) / settings.HASH_FILE
         
-        # Initialize OpenAI client
         self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
-        
-        # Initialize ChromaDB client
         self.chroma_client = chromadb.PersistentClient(path=settings.CHROMA_DB_PATH)
-        
-        # Initialize embedding function
         self.embedding_function = embedding_functions.OpenAIEmbeddingFunction(
             api_key=settings.OPENAI_API_KEY, 
             model_name=settings.EMBEDDING_MODEL
         )
-        # Get or create collection
         self.collection = self.chroma_client.get_or_create_collection(
             name=settings.COLLECTION_NAME,
             embedding_function=self.embedding_function
         )
     
-    # Initialize the RAG service on startup
     def initialize(self) -> None:
-        """
-        Initialize the RAG service on startup.
-        Checks if documents need reindexing and loads them if necessary.
-        """
+        """Initialize RAG service - checks if reindexing is needed and loads documents."""
         logger.info(f"RAG Service initializing. Docs path: {self.docs_path}")
         logger.info(f"Docs path exists: {self.docs_path.exists()}")
         
-        # Check if docs path exists
         if self.docs_path.exists():
             files = list(self.docs_path.glob("*.md"))
             logger.info(f"Found {len(files)} markdown files: {[f.name for f in files]}")
         
-        # Check if documents need reindexing
         try:
             if self._should_reindex():
                 logger.info("Reindexing required, starting document indexing...")
@@ -88,25 +64,13 @@ class RAGService:
         except Exception as e:
             logger.error(f"Failed to initialize RAG service: {e}", exc_info=True)
     
-    # Check if documents need reindexing
     def _should_reindex(self) -> bool:
-        """
-        Check if documents have changed and need reindexing.
-        
-        Compares current hash of all doc files with stored hash.
-        
-        Returns:
-            bool: True if documents need reindexing, False otherwise
-        """
+        """Check if documents have changed and need reindexing by comparing hashes."""
         try:
-            # Calculate current hash of all doc files
             current_hash = self._calculate_docs_hash()
-            # Load stored hash from hash_file_path
             stored_hash = self._load_stored_hash()
-            # Return True if documents need reindexing, False otherwise
             return current_hash != stored_hash
         except FileNotFoundError:
-            # If error occurs, will reindex documents
             logger.warning(f"Hash file not found, will reindex documents")
             return True
     

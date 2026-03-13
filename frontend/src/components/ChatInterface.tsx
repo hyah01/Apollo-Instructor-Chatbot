@@ -5,7 +5,6 @@ No part of this material may be copied, shared, reproduced, or distributed witho
 
 import React, { useState, useEffect } from 'react';
 import { ChatService } from '../api/generated';
-import type { ChatResponse } from '../api/generated/types.gen';
 import type { Message } from '../types/message';
 import { Header } from './Header';
 import { MessageList } from './MessageList';
@@ -17,18 +16,32 @@ import './ChatInterface.css';
 import { ConfirmClearDialog } from './ConfirmClearDialog';
 
 /**
- * ChatInterface Component
+ * Extract sources from text if LLM appends them (fallback - backend usually sends separate event).
  * 
- * Main container component that orchestrates the entire chat application workflow.
- * Manages conversation state, message history, loading states, error handling,
- * and coordinates communication with the backend chat API.
- * 
- * Features:
- * - Fetches and displays conversation history on mount
- * - Handles message sending and receiving
- * - Manages course filtering context
- * - Provides keyboard shortcuts (Ctrl+K/Command+K to clear chat)
- * - Displays error states with retry functionality
+ * @param text - Full assistant response text that may contain [SOURCES] tag
+ * @returns Object with cleaned text (sources removed) and parsed sources array
+ */
+const parseSourcesFromText = (text: string): { cleanedText: string; sources: Message['sources'] } => {
+    const match = text.match(/\[SOURCES\](.*?)\[\/SOURCES\]/s);
+    if (!match) {
+        return { cleanedText: text, sources: null };
+    }
+    
+    try {
+        const sources = JSON.parse(match[1].trim()) as Message['sources'];
+        const cleanedText = text.replace(/\[SOURCES\](.*?)\[\/SOURCES\]/s, '').trim();
+        return { cleanedText, sources: Array.isArray(sources) ? sources : null };
+    } catch (error) {
+        console.error('Failed to parse sources from text:', error);
+        // If parsing fails, just remove the tag
+        const cleanedText = text.replace(/\[SOURCES\](.*?)\[\/SOURCES\]/s, '').trim();
+        return { cleanedText, sources: null };
+    }
+};
+
+/**
+ * Main chat interface component.
+ * Handles message sending/receiving, conversation history, and streaming responses.
  */
 export const ChatInterface: React.FC = () => {
     const [input, setInput] = useState('');
@@ -38,12 +51,7 @@ export const ChatInterface: React.FC = () => {
     const [selectedCourse, setSelectedCourse] = useState<string | null>(null);
     const [isConfirmClearDialogOpen, setIsConfirmClearDialogOpen] = useState(false);
     
-    /**
-     * Effect: Load Conversation History
-     * 
-     * Fetches the user's conversation history from the server on component mount.
-     * If no session exists or the session has expired, initializes with an empty message array.
-     */
+    // Load conversation history on mount
     useEffect(() => {
         setIsLoading(true);
         const fetchHistory = async () => {
@@ -56,7 +64,7 @@ export const ChatInterface: React.FC = () => {
                     sources: null,
                 })) as Message[] || []);
             } catch (error) {
-                // If session doesn't exist or expired, treat as new session (empty messages)
+                // No session or expired - start fresh
                 setMessages([]);
             } finally {
                 setIsLoading(false);
@@ -65,13 +73,7 @@ export const ChatInterface: React.FC = () => {
         fetchHistory();
     }, []);
 
-    /**
-     * Effect: Initialize Keyboard Shortcuts
-     * 
-     * Sets up global keyboard event listeners for application-wide shortcuts.
-     * Currently handles Ctrl+K (Windows/Linux) and Command+K (Mac) to open
-     * the clear chat confirmation dialog.
-     */
+    // Set up keyboard shortcuts (Ctrl+K / Cmd+K to clear chat)
     useEffect(() => {
         keydownListener();
     }, []);
@@ -93,62 +95,138 @@ export const ChatInterface: React.FC = () => {
         window.addEventListener('keydown', handleKeyDown);
     };
 
-    /**
-     * Handles sending a user message to the chat API and processing the response.
-     * 
-     * @param messageText - The message text to send to the API
-     * 
-     * @remarks
-     * - Immediately adds user message to UI for optimistic updates
-     * - Prepends selected course context if a course filter is active
-     * - Handles API errors gracefully with user-friendly error messages
-     * - Validates response structure before processing
-     */
     const handleSend = async (messageText: string) => {
-        // Create user message object for immediate UI update (optimistic rendering)
+        // Add user message immediately (optimistic update)
         const userMessage: Message = {
             role: 'user',
             content: messageText,
             timestamp: new Date(),
         };
-
-        // Update UI state optimistically
         setMessages(prev => [...prev, userMessage]);
         setInput('');
         setIsLoading(true);
         setError(null);
 
         try {
-            // Send message to API with optional course context prefix
-            const result = await ChatService.chatApiV1ChatPost({
-                body: {
-                    message: selectedCourse ?
-                    `For ${selectedCourse}: ${messageText}`
-                    : messageText
+            const baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8112';
+            
+            const result = await fetch(`${baseUrl}/api/v1/chat`, {
+                method: 'POST',
+                body: JSON.stringify({
+                    message: selectedCourse ? `For ${selectedCourse}: ${messageText}` : messageText
+                }),
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Accept': 'text/event-stream',
                 },
+                credentials: 'include',
             });
 
-            // Validate response structure
-            if (!result.data) {
+            if (!result.ok) {
                 throw new Error('No response data received from server');
             }
 
-            const responseData = result.data as ChatResponse;
-            
-            if (!responseData.response) {
-                throw new Error('Invalid response format: missing response field');
+            const reader = await result.body!.getReader();
+            const decoder = new TextDecoder('utf-8');
+            let buffer = ''; // Buffer for partial UTF-8 chunks
+            let assistantText = '';
+
+            // Parse Server-Sent Events (SSE) stream
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                
+                // Decode bytes to string, handling partial UTF-8 sequences
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split('\n');
+                buffer = lines.pop() ?? ''; // Keep incomplete line in buffer
+
+                for (const line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed.startsWith('data: ')) continue;
+
+                    const jsonStr = trimmed.slice('data:'.length).trim();
+                    if (!jsonStr) continue;
+
+                    const evt = JSON.parse(jsonStr) as { 
+                        type: string; 
+                        text?: string; 
+                        sources?: Message['sources'];
+                    };
+
+                    if (evt.type === 'content') {
+                        // Accumulate text chunks as they stream in
+                        assistantText += evt.text ?? '';
+                        
+                        setMessages(prev => {
+                            const updated = [...prev];
+                            const last = updated[updated.length - 1];
+                            
+                            // Update existing assistant message or create new one
+                            if (last && last.role === 'assistant') {
+                                updated[updated.length - 1] = { ...last, content: assistantText };
+                                return updated;
+                            }
+                            
+                            return [
+                                ...updated,
+                                {
+                                    role: 'assistant',
+                                    content: assistantText,
+                                    timestamp: new Date(),
+                                    sources: null,
+                                },
+                            ];
+                        });
+                    } else if (evt.type === 'done') {
+                        // Done event contains full text (not a delta), use it directly
+                        const finalText = evt.text || assistantText;
+                        const { cleanedText, sources: parsedSources } = parseSourcesFromText(finalText);
+                        
+                        setMessages(prev => {
+                            const updated = [...prev];
+                            const last = updated[updated.length - 1];
+                            
+                            if (last && last.role === 'assistant') {
+                                updated[updated.length - 1] = { 
+                                    ...last, 
+                                    content: cleanedText,
+                                    sources: parsedSources
+                                };
+                                return updated;
+                            }
+                            
+                            return [
+                                ...updated,
+                                {
+                                    role: 'assistant',
+                                    content: cleanedText,
+                                    timestamp: new Date(),
+                                    sources: parsedSources,
+                                },
+                            ];
+                        });
+                    } else if (evt.type === 'sources') {
+                        // Backend sends sources as separate event - attach to message
+                        setMessages(prev => {
+                            const updated = [...prev];
+                            const last = updated[updated.length - 1];
+                            
+                            if (last && last.role === 'assistant') {
+                                updated[updated.length - 1] = { 
+                                    ...last, 
+                                    sources: evt.sources || null
+                                };
+                            }
+                            
+                            return updated;
+                        });
+                        reader.cancel();
+                        break;
+                    }
+                }
             }
-
-            // Create assistant message with response and source citations
-            const assistantMessage: Message = {
-                role: 'assistant',
-                content: responseData.response,
-                timestamp: new Date(),
-                sources: responseData.sources as Message['sources'],
-            };
-
-            // Add assistant response to conversation
-            setMessages(prev => [...prev, assistantMessage]);
+            
         } catch (error) {
             // Extract user-friendly error message from various error types
             let errorMessage = 'An error occurred';

@@ -1,24 +1,17 @@
 # © 2026 TechEmpower. All rights reserved.
 # No part of this material may be copied, shared, reproduced, or distributed without written permission
 
-"""
-RAG Debug Endpoints
+"""RAG debug endpoints - for testing RAG functionality."""
 
-Temporary endpoints for testing RAG functionality.
-Remove or disable in production.
-"""
-
-# Imports
 from fastapi import APIRouter, Depends, Query
-from typing import Optional, List, Dict, Any
+from typing import Optional, Dict, Any
 
 from services.rag_service import RAGService
 from core.dependencies import get_rag_service
 
-# Router
 router = APIRouter()
 
-# Get RAG Service Status
+
 @router.get("/status")
 def rag_status(rag_service: RAGService = Depends(get_rag_service)) -> Dict[str, Any]:
     """Check RAG service status and document count."""
@@ -33,7 +26,6 @@ def rag_status(rag_service: RAGService = Depends(get_rag_service)) -> Dict[str, 
     }
 
 
-# Force Reindex
 @router.post("/reindex")
 def force_reindex(rag_service: RAGService = Depends(get_rag_service)) -> Dict[str, Any]:
     """Force reindex all documents."""
@@ -45,7 +37,6 @@ def force_reindex(rag_service: RAGService = Depends(get_rag_service)) -> Dict[st
     }
 
 
-# Search Documents
 @router.get("/search")
 def search_documents(
     query: str = Query(..., description="Search query"),
@@ -55,14 +46,9 @@ def search_documents(
     full_text: bool = Query(False, description="Return full text of results"),
 ) -> Dict[str, Any]:
     """Search documents and return results."""
-    # Auto-detect course from query if not provided
     detected_course = rag_service.detect_course_from_query(query)
     effective_course = course_id or detected_course
-    
-    # Retrieve documents from RAG
     results = rag_service.retrieve(query, course_id=effective_course, top_k=top_k)
-    
-    # Format results
     formatted_results = []
     if results and results.get("documents") and len(results["documents"]) > 0 and len(results["documents"][0]) > 0:
         docs = results["documents"][0]
@@ -88,7 +74,6 @@ def search_documents(
         "results": formatted_results
     }
 
-# List Chunks
 @router.get("/chunks")
 def list_chunks(
     course_id: Optional[str] = Query(None, description="Filter by course"),
@@ -96,7 +81,6 @@ def list_chunks(
     rag_service: RAGService = Depends(get_rag_service)
 ) -> Dict[str, Any]:
     """List indexed chunks (for debugging)."""
-    # Get all documents (or filtered by course)
     where_filter = {"course_id": course_id} if course_id else None
     
     results = rag_service.collection.get(
@@ -128,7 +112,6 @@ def list_chunks(
         "chunks": chunks
     }
 
-# View Chunk
 @router.get("/view-chunk")
 def view_chunk(
     chunk_id: Optional[str] = Query(None, description="Filter by chunk id"),

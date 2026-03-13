@@ -3,68 +3,39 @@
 No part of this material may be copied, shared, reproduced, or distributed without written permission 
 */
 
-/**
- * MessageList Component
- * 
- * Displays the scrollable list of chat messages in the conversation.
- * Automatically scrolls to the bottom when new messages are added or
- * when loading state changes. Shows a welcome message when the conversation
- * is empty.
- */
+/**Message list component with auto-scroll and empty state welcome message.*/
 
 import React, { useEffect, useRef } from 'react';
 import type { Message } from '../types/message';
 import { Message as MessageComponent } from './Message';
 import { LoadingIndicator } from './LoadingIndicator';
 
-/**
- * Props for the MessageList component.
- */
 interface MessageListProps {
     messages: Message[];
     isLoading: boolean;
 }
 
 /**
- * MessageList Component
+ * Message list component with auto-scroll to bottom.
  * 
- * Renders a scrollable list of messages with automatic bottom scrolling
- * and an empty state welcome message.
- * 
- * @param props - Component props containing messages array and loading state
- * @returns Rendered message list or welcome screen
+ * @param messages - Array of messages to display
+ * @param isLoading - Whether a response is currently being generated
  */
+
 export const MessageList: React.FC<MessageListProps> = ({ 
     messages, 
     isLoading 
 }) => {
-    // Reference to the bottom of the message list for auto-scrolling
     const messagesEndRef = useRef<HTMLDivElement>(null);
 
-    /**
-     * Scrolls the message list to the bottom smoothly.
-     * Used to keep the latest message visible when new messages arrive.
-     */
     const scrollToBottom = () => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
     };
 
-    /**
-     * Effect: Auto-scroll on Message Updates
-     * 
-     * Automatically scrolls to the bottom whenever messages are added
-     * or the loading indicator appears/disappears.
-     */
+    // Auto-scroll when messages change or loading state changes
     useEffect(() => {
         scrollToBottom();
     }, [messages, isLoading]);
-
-    /**
-     * Render: Empty State
-     * 
-     * Displays a welcome message when the conversation is empty and
-     * no loading operation is in progress.
-     */
     if (messages.length === 0 && !isLoading) {
         return (
             <div className="message-list-empty">
@@ -77,19 +48,12 @@ export const MessageList: React.FC<MessageListProps> = ({
         );
     }
 
-    /**
-     * Render: Message List
-     * 
-     * Displays all messages in the conversation with a loading indicator
-     * when a response is being generated.
-     */
     return (
         <div className="message-list">
             {messages.map((message, index) => (
                 <MessageComponent key={index} message={message} />
             ))}
             {isLoading && <LoadingIndicator />}
-            {/* Invisible element at bottom for scroll target */}
             <div ref={messagesEndRef} />
         </div>
     );

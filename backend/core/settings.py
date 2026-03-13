@@ -55,3 +55,4 @@ settings.setdefault("RAG_TOP_K", 5)
 settings.setdefault("SECTION_PATTERN", r'^## Section (LDB-\d{3})-(\d+): (.+)$')
 settings.setdefault("COLLECTION_NAME", "course_documents")
 settings.setdefault("HASH_FILE", "docs_hash.json")
+settings.setdefault("DISTANCE_THRESHOLD", 1.5) # Most of the relevant documents will be within this distance

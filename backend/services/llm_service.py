@@ -1,16 +1,12 @@
 # © 2026 TechEmpower. All rights reserved.
 # No part of this material may be copied, shared, reproduced, or distributed without written permission
 
-# Imports
 from openai import OpenAI
 from typing import List, Dict, Optional
 import logging
-import time
-import re
 from core.settings import settings
 from services.session_service import SessionService
 from services.rag_service import RAGService
-from core.schemas import LLMResponse
 
 # Configure logging
 logger = logging.getLogger(__name__)
@@ -65,13 +61,19 @@ If you struggle to provide a solid answer, student seems stuck after 2+ exchange
 suggest: "If you're still having trouble, I'd recommend posting in the Slack channel where other students and instructors can help."
 
 **Sources:**
-- If you use the course materials from RAG you should include the sources in the sources field of the LLMResponse schema.
-- The sources should include the course_id, section_id, section_title, and source_file.
-- You can include multiple sources if you use multiple course materials from RAG.
+- Sources are automatically extracted from RAG metadata and sent separately.
+- The backend handles source citations, so you don't need to format them in your response.
+
+**IMPORTANT - Source Formatting:**
+- At the END of your response, append sources in this EXACT format (only if you used course materials):
+- Format: [SOURCES][{"course_id": "LDB-003", "section_id": "LDB-003-4", "section_title": "Modify the AI Service to Use RAG", "source_file": "LDB-003-README.md"}][/SOURCES]
+- Only Include the sources that you actually used from the course materials.
+- Use valid JSON array format
+- If you didn't use any course materials, do NOT include the [SOURCES] tag
 
 Course materials provided below - point to external documentation links when mentioned."""
 
-# LLM Service Class
+
 class LLMService:
     """Service for interacting with OpenAI API"""
     
@@ -90,90 +92,82 @@ class LLMService:
         self.model = settings.OPENAI_MODEL
         self.rag_service = RAGService()
 
-    # Generate a response using OpenAI API
-    def chat(self, 
-             message: str, 
-             conversation_history: Optional[List[Dict[str,str]]] = None
-             ) -> LLMResponse:
+    async def stream_chat(
+        self,
+        message: str,
+        conversation_history: Optional[List[Dict[str, str]]] = None,
+    ):
         """
-        Generate a response using OpenAI API.
+        Stream LLM response chunks as they arrive from OpenAI API.
         
-        Args:
-            message: User's message
-            conversation_history: Conversation history
-        
-        Returns:
-            LLMResponse: The response from the LLM
+        :param message: User message to send to LLM
+        :param conversation_history: Optional list of previous messages for context
+        :yields: Dict with 'type' ('content' or 'done') and 'text' field
+        :raises RuntimeError: If streaming fails
         """
-        # Construct messages
         messages = [{"role": "system", "content": INSTRUCTOR_SYSTEM_PROMPT}]
         if conversation_history:
             messages.extend(conversation_history)
         messages.append({"role": "user", "content": message})
+
         try:
-            # Generate response using OpenAI API
-            response = self.client.responses.parse(
+            stream = self.client.responses.create(
                 model=self.model,
                 input=messages,
                 temperature=settings.OPENAI_TEMPERATURE,
-                text_format=LLMResponse,
+                stream=True,
             )
-            
-            # Validate parsed response
-            if not response or not hasattr(response, 'output_parsed'):
-                logger.error(f"OpenAI API returned invalid response structure: {response}")
-                raise RuntimeError("OpenAI API returned invalid response structure")
-            
-            parsed_response = response.output_parsed
-            if not parsed_response:
-                logger.error("OpenAI API returned None parsed response")
-                raise RuntimeError("OpenAI API returned None parsed response")
 
-            logger.info(f"LLM response: {parsed_response}")
-            
-            # Return LLMResponse
-            return parsed_response
-        except RuntimeError:
-            # Re-raise RuntimeError as-is
-            raise
+            # Convert OpenAI events to normalized format
+            for event in stream:
+                if hasattr(event, "model_dump"):
+                    payload = event.model_dump()
+                else:
+                    payload = {
+                        "type": getattr(event, "type", "unknown"),
+                        "data": str(event),
+                    }
+
+                event_type = payload.get("type")
+                
+                if event_type == "response.output_text.delta":
+                    yield {"type": "content", "text": payload.get("delta", "")}
+                elif event_type == "response.output_text.done":
+                    yield {"type": "done", "text": payload.get("text", "")}
+
         except Exception as e:
-            # Raise RuntimeError if OpenAI API error
-            logger.error(f"OpenAI API error: {str(e)}", exc_info=True)
-            raise RuntimeError(f"OpenAI API error: {str(e)}")
+            logger.error(f"Error streaming LLM response: {str(e)}", exc_info=True)
+            raise RuntimeError(f"Error streaming LLM response: {str(e)}")
+
             
-    # Handle a complete LLM request with session management
-    def handle_llm_request(self, message: str, session_id: str) -> LLMResponse:
+    async def handle_llm_request(self, message: str, session_id: str):
         """
-        Handle a complete LLM request with session management.
+        Handle streaming LLM request with RAG retrieval and session management.
         
-        Retrieves conversation history, generates response, and stores both
-        user message and assistant response in the session.
+        Performs RAG document retrieval, streams response chunks, saves to session,
+        and yields sources as final event.
         
-        Args:
-            message: User's message
-            session_id: Session identifier for conversation history
-            
-        Returns:
-            LLMResponse: The response from the LLM
+        :param message: User's message query
+        :param session_id: Session identifier for conversation history
+        :yields: Dict with 'type' ('content', 'done', or 'sources') and relevant data
+        :raises RuntimeError: If LLM service or RAG retrieval fails
         """
         conversation_history = self.session_service.get_conversation_history(session_id)
+        
         try:
-            # Detect course and retrieve RAG documents
+            # Detect course from query and retrieve relevant RAG documents
             course_id = self.rag_service.detect_course_from_query(message)
             
-            # Remove "For LDB-XXX:" prefix from message if present for cleaner semantic search
+            # Remove course prefix if present (from frontend course selector)
             if course_id and message.startswith(f"For {course_id}:"):
                 message = message[len(f"For {course_id}:"):].strip()
             
-            # Retrieve RAG documents
-            rag_results = self.rag_service.retrieve(message, course_id=course_id, top_k=5)
-            
-            # Format RAG context
+            # Retrieve and format RAG context, extract source metadata
+            rag_results = self.rag_service.retrieve(message, course_id=course_id, top_k=8)
             rag_context = self.format_rag_context(rag_results)
-
-            logger.info(f"RAG Results: {rag_results}")
+            sources = self._extract_sources_from_rag(rag_results)
             
-            # Check if we have actual documents (not just empty structure)
+            # Check if we actually got documents (not just empty structure)
             has_documents = (
                 rag_results and 
                 rag_results.get("documents") and 
@@ -227,74 +221,91 @@ class LLMService:
             """
                 logger.info(f"No RAG context available, warning user about course selection{course_info}")
             
-            # Generate LLM response
-            response = self.chat(enhanced_message, conversation_history)
-
-            # Validate response
-            if not response:
-                logger.error("LLM service returned None response")
-                raise RuntimeError("LLM service returned None response")
+            # Stream response and accumulate text for session storage
+            full_response_text = ""
+            async for chunk in self.stream_chat(enhanced_message, conversation_history):
+                if chunk.get("type") == "content":
+                    full_response_text += chunk.get("text", "")
+                    yield chunk
+                elif chunk.get("type") == "done":
+                    # Done event has full text, use it directly to avoid duplication
+                    done_text = chunk.get("text", "")
+                    if done_text:
+                        full_response_text = done_text
+                    yield chunk
             
-            if not hasattr(response, 'response') or response.response is None:
-                logger.error(f"LLM service returned invalid response: {response}")
-                raise RuntimeError("LLM service returned invalid response: missing response field")
-            
-            # Store messages
+            # Save to session
             self.session_service.add_message(session_id, "user", message)
-            self.session_service.add_message(session_id, "assistant", response.response)
+            self.session_service.add_message(session_id, "assistant", full_response_text)
             
-            return response
+            # Send sources as final event
+            yield {"type": "sources", "sources": sources}
+            
         except Exception as e:
-            # Raise RuntimeError if error
+            logger.error(f"Error in handle_llm_request: {str(e)}", exc_info=True)
             raise RuntimeError(f"OpenAI API error: {str(e)}")
+    
+    def _extract_sources_from_rag(self, rag_results: Dict) -> List[Dict[str, str]]:
+        """
+        Extract source citations from RAG results metadata.
+        
+        :param rag_results: Dictionary from ChromaDB query with 'documents' and 'metadatas' keys
+        :return: List of source dictionaries with course_id, section_id, section_title, source_file
+        """
+        if not rag_results or not isinstance(rag_results, dict):
+            return []
+        
+        metadatas = rag_results.get("metadatas", [[]])
+        if not metadatas or len(metadatas) == 0:
+            return []
+        
+        metadata_list = metadatas[0] if metadatas and len(metadatas) > 0 else []
+        sources = []
+        
+        for metadata in metadata_list:
+            if not isinstance(metadata, dict):
+                continue
+            
+            source = {
+                "course_id": metadata.get("course_id", "Unknown"),
+                "section_id": metadata.get("section_id", "Unknown"),
+                "section_title": metadata.get("section_title", "Unknown Section"),
+                "source_file": metadata.get("source_file", "Unknown"),
+            }
+            sources.append(source)
+        
+        return sources
 
-    # Format RAG context into a clear, readable string
     def format_rag_context(self, rag_results: Dict) -> str:
         """
-        Format RAG context into a clear, readable string.
+        Format RAG results into readable markdown string for LLM context.
         
-        Args:
-            rag_results: Dictionary from ChromaDB query with 'documents' and 'metadatas' keys
-            
-        Returns:
-            Formatted string with course materials, or empty string if no results
+        :param rag_results: Dictionary from ChromaDB query with 'documents' and 'metadatas' keys
+        :return: Formatted markdown string with course materials, empty string if no results
         """
-        # Check if rag_results is valid
         if not rag_results or not isinstance(rag_results, dict):
             logger.warning("format_rag_context received invalid rag_results")
             return ""
         
-        # Get documents from rag_results
         documents = rag_results.get("documents", [[]])
-        # Check if documents is valid
         if not documents or len(documents) == 0 or len(documents[0]) == 0:
             logger.info("No documents found in RAG results")
             return ""
         
         doc_list = documents[0]
-        # Get metadatas from rag_results
         metadatas = rag_results.get("metadatas", [[]])
-        # Check if metadatas is valid
         metadata_list = metadatas[0] if metadatas and len(metadatas) > 0 else []
         
-        # Check if doc_list is valid
         if len(doc_list) == 0:
-            logger.warning("No documents found in RAG results")
             return ""
         
-        # Initialize rag_context
         rag_context = ""
-        # Loop through documents
         for i, doc in enumerate(doc_list):
-            # Get metadata from metadata_list
             metadata = metadata_list[i] if i < len(metadata_list) else {}
-            # Get section title from metadata
             section_title = metadata.get("section_title", "Unknown Section")
             course_id_doc = metadata.get("course_id", "Unknown")
-            # Get section id from metadata
             section_id = metadata.get("section_id", "Unknown")
             
-            # Format with clear markdown structure (no brackets)
             rag_context += f"""
             ### Section: {section_title} ({course_id_doc}, {section_id})
 
