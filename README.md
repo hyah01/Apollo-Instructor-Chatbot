@@ -22,8 +22,16 @@ A streaming AI-powered teaching assistant chatbot that helps students learn thro
 
 1. **Clone the repository**
    ```bash
-   git clone <repository-url>
-   cd instructor-chatbot
+   git clone https://gitlab.techempower.com/ai-bootcamp/apollo-instructor.git
+   cd apollo-instructor
+   ```
+
+   **Or if you have an existing repository:**
+   ```bash
+   cd existing_repo
+   git remote add origin https://gitlab.techempower.com/ai-bootcamp/apollo-instructor.git
+   git branch -M main
+   git push -uf origin main
    ```
 
 2. **Create `.env` file**
