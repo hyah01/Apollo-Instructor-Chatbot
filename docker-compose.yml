@@ -16,6 +16,7 @@ services:
       - DOCS_PATH=/app/docs
       - CHROMA_DB_PATH=/app/chroma_db
       - FRONTEND_URL=http://localhost:5173
+      - RAG_ADMIN_TOKEN=${OPENAI_API_KEY}
     depends_on:
       redis:
         condition: service_healthy
@@ -36,6 +37,7 @@ services:
     volumes:
       - ./frontend/src:/app/src
       - ./frontend/public:/app/public
+      - ./frontend/index.html:/app/index.html
     environment:
       - VITE_API_BASE_URL=http://localhost:8112
     depends_on:

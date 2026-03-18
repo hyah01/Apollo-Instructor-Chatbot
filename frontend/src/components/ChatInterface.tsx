@@ -123,7 +123,22 @@ export const ChatInterface: React.FC = () => {
             });
 
             if (!result.ok) {
-                throw new Error('No response data received from server');
+                // FastAPI typically returns JSON like: { "detail": "..." }
+                // Try to surface the real server error in the UI.
+                let serverMessage = `Request failed (${result.status})`;
+                try {
+                    const contentType = result.headers.get('content-type') || '';
+                    if (contentType.includes('application/json')) {
+                        const body = (await result.json()) as { detail?: string };
+                        if (body?.detail) serverMessage = body.detail;
+                    } else {
+                        const text = await result.text();
+                        if (text) serverMessage = text;
+                    }
+                } catch {
+                    // ignore parsing errors, fall back to status-based message
+                }
+                throw new Error(serverMessage);
             }
 
             const reader = await result.body!.getReader();
@@ -152,6 +167,7 @@ export const ChatInterface: React.FC = () => {
                         type: string; 
                         text?: string; 
                         sources?: Message['sources'];
+                        message?: string;
                     };
 
                     if (evt.type === 'content') {
@@ -221,6 +237,11 @@ export const ChatInterface: React.FC = () => {
                             
                             return updated;
                         });
+                        reader.cancel();
+                        break;
+                    } else if (evt.type === 'error') {
+                        // Backend encountered an error during streaming. Surface it to the user.
+                        setError(evt.message || 'Server error while streaming response');
                         reader.cancel();
                         break;
                     }

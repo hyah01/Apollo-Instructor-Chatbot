@@ -14,28 +14,21 @@ No part of this material may be copied, shared, reproduced, or distributed witho
 import React from 'react';
 
 /**
- * Props for the LoadingIndicator component.
- */
-interface LoadingIndicatorProps {
-    message?: string;
-}
-
-/**
  * LoadingIndicator Component
  * 
  * Renders an animated spinner with a status message to indicate
  * that a response is being generated.
- * 
- * @param props - Component props with optional loading message
- * @returns Rendered loading indicator
  */
-export const LoadingIndicator: React.FC<LoadingIndicatorProps> = ({
-    message = 'Thinking...'
-}) => {
+export const LoadingIndicator: React.FC = () => {
     return (
         <div className="loading-indicator">
-            <div className="spinner"></div>
-            <span className="loading-message">{message}</span>
+            <div className="loading-bubble">
+            <div className="loading-dots">
+                <div className="loading-dot"></div>
+                <div className="loading-dot"></div>
+                <div className="loading-dot"></div>
+            </div>
+            </div>
         </div>
     );
 };

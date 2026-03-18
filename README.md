@@ -1,4 +1,4 @@
-# Instructor Chatbot
+# Apollo Instructor Chatbot
 
 A streaming AI-powered teaching assistant chatbot that helps students learn through the Socratic method. Built with FastAPI, React, and OpenAI, featuring RAG (Retrieval Augmented Generation) for course material retrieval and real-time streaming responses.
 

@@ -44,7 +44,7 @@ app.add_middleware(
 @app.get("/health")
 async def health_check():
     """Health check endpoint."""
-    return {"status": "healthy", "service": "instructor-chatbot-backend"}
+    return {"status": "healthy", "service": "apollo-instructor-backend"}
 
 
 @app.get("/")

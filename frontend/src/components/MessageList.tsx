@@ -35,11 +35,11 @@ export const MessageList: React.FC<MessageListProps> = ({
     // Auto-scroll when messages change or loading state changes
     useEffect(() => {
         scrollToBottom();
-    }, [messages, isLoading]);
+    }, [ isLoading]);
     if (messages.length === 0 && !isLoading) {
         return (
             <div className="message-list-empty">
-                <h2>Welcome to Instructor Chatbot!</h2>
+                <h2>Welcome to Apollo Instructor Chatbot!</h2>
                 <p>Ask me anything about the course materials...</p>
                 <p>I will try my best to answer any questions you have about the course materials.</p>
                 <p>Please refer to the Instructor's Slack channel for any questions that I may not be able to assist with.</p>

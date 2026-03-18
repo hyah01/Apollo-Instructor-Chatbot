@@ -27,13 +27,17 @@ settings.setdefault("OPENAI_API_KEY", "")
 settings.setdefault("OPENAI_MODEL", "gpt-4o-mini")
 settings.setdefault("OPENAI_TEMPERATURE", 0.7)
 
+# Admin / Debug Configuration (defaults)
+# Used to protect debug endpoints 
+settings.setdefault("RAG_ADMIN_TOKEN", "")
+
 # Redis Configuration (defaults)
 settings.setdefault("REDIS_URL", "redis://localhost:6379")
 settings.setdefault("SESSION_TTL", 86400)  # 24 hours in seconds
 
 # Application Configuration (defaults)
-settings.setdefault("APP_NAME", "Instructor Chatbot API")
-settings.setdefault("APP_VERSION", "0.0.1")
+settings.setdefault("APP_NAME", "Apollo Instructor Chatbot API")
+settings.setdefault("APP_VERSION", "1.0.0")
 settings.setdefault("DEBUG", False)
 
 # CORS Configuration (defaults)
@@ -51,7 +55,8 @@ settings.setdefault("PORT", 8000)
 settings.setdefault("DOCS_PATH", "/app/docs")
 settings.setdefault("CHROMA_DB_PATH", "/app/chroma_db")
 settings.setdefault("EMBEDDING_MODEL", "text-embedding-3-small")
-settings.setdefault("RAG_TOP_K", 5)
+# Rely on course filter + distance threshold; higher k so overview questions get objectives + steps.
+settings.setdefault("RAG_TOP_K", 10)
 settings.setdefault("SECTION_PATTERN", r'^## Section (LDB-\d{3})-(\d+): (.+)$')
 settings.setdefault("COLLECTION_NAME", "course_documents")
 settings.setdefault("HASH_FILE", "docs_hash.json")

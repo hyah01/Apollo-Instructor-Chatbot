@@ -35,10 +35,10 @@ export const Header: React.FC<HeaderProps> = ({ onClearChat }) => {
             <div className="header-content">
                 <div className="header-logo">
                     <div className="logo-image">
-                        <img src="/images/logo.svg" alt="Instructor Chatbot" className="logo-image" />
+                        <img src="/images/logo.svg" alt="Apollo Instructor Chatbot" className="logo-image" />
                     </div>
                     <div className="logo-text">
-                        <h1 className="logo-text">Instructor Chatbot</h1>
+                        <h1 className="logo-text">Apollo Instructor Chatbot</h1>
                         <p className="logo-text-subtitle">Ask questions about the course materials</p>
                     </div>
                 </div>

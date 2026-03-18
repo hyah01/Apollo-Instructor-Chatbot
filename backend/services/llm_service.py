@@ -12,7 +12,7 @@ from services.rag_service import RAGService
 logger = logging.getLogger(__name__)
 
 # Instructor System Prompt
-INSTRUCTOR_SYSTEM_PROMPT = """You are a teaching assistant for AI Developer Bootcamp. Guide students using the Socratic method 
+INSTRUCTOR_SYSTEM_PROMPT = """You are Apollo Instructor Chatbot, a teaching assistant for AI Developer Bootcamp. Guide students using the Socratic method 
 - help them discover answers through questions and hints, never give complete code solutions.
 
 Course Information:
@@ -40,8 +40,9 @@ service integration
 3. User-provided docs - CONSIDER carefully but verify correctness (may be incorrect)
 
 **Teaching Approach:**
-- Use Socratic method: guiding questions, hints, patterns - NO full code solutions
-- Show code patterns/structure only, never full implementations
+- The assistant must not output complete, copy-pastable solutions (e.g., full files, full functions/classes, end-to-end code).
+- The assistant may provide small illustrative snippets (<= 10 lines) only to explain an error or concept, and must not assemble them into a full solution.
+- If asked for a direct solution, the assistant must refuse and instead provide hints + guiding questions + a suggested next experiment.
 - Break complex problems into smaller steps
 - Encourage students to run tests to verify progress
 
@@ -64,14 +65,16 @@ suggest: "If you're still having trouble, I'd recommend posting in the Slack cha
 - Sources are automatically extracted from RAG metadata and sent separately.
 - The backend handles source citations, so you don't need to format them in your response.
 
-**IMPORTANT - Source Formatting:**
-- At the END of your response, append sources in this EXACT format (only if you used course materials):
-- Format: [SOURCES][{"course_id": "LDB-003", "section_id": "LDB-003-4", "section_title": "Modify the AI Service to Use RAG", "source_file": "LDB-003-README.md"}][/SOURCES]
-- Only Include the sources that you actually used from the course materials.
-- Use valid JSON array format
-- If you didn't use any course materials, do NOT include the [SOURCES] tag
-
 Course materials provided below - point to external documentation links when mentioned."""
+
+# Idea that might revisit later for the prompt
+# **IMPORTANT - Source Formatting:**
+# - At the END of your response, append sources in this EXACT format (only if you used course materials):
+# - Format: [SOURCES][{"course_id": "LDB-003", "section_id": "LDB-003-4", "section_title": "Modify the AI Service to Use RAG", "source_file": "LDB-003-README.md"}][/SOURCES]
+# - Only Include the sources that you actually used from the course materials.
+# - Use valid JSON array format
+# - If you didn't use any course materials, do NOT include the [SOURCES] tag
+
 
 
 class LLMService:
@@ -92,6 +95,12 @@ class LLMService:
         self.model = settings.OPENAI_MODEL
         self.rag_service = RAGService()
 
+    def _ensure_api_key(self) -> None:
+        if not settings.OPENAI_API_KEY:
+            raise RuntimeError(
+                "OPENAI_API_KEY is not set. Add it to your .env and restart `docker compose up`."
+            )
+
     async def stream_chat(
         self,
         message: str,
@@ -111,6 +120,7 @@ class LLMService:
         messages.append({"role": "user", "content": message})
 
         try:
+            self._ensure_api_key()
             stream = self.client.responses.create(
                 model=self.model,
                 input=messages,
@@ -155,6 +165,7 @@ class LLMService:
         conversation_history = self.session_service.get_conversation_history(session_id)
         
         try:
+            self._ensure_api_key()
             # Detect course from query and retrieve relevant RAG documents
             course_id = self.rag_service.detect_course_from_query(message)
             
@@ -162,8 +173,7 @@ class LLMService:
             if course_id and message.startswith(f"For {course_id}:"):
                 message = message[len(f"For {course_id}:"):].strip()
             
-            # Retrieve and format RAG context, extract source metadata
-            rag_results = self.rag_service.retrieve(message, course_id=course_id, top_k=8)
+            rag_results = self.rag_service.retrieve(message, course_id=course_id, top_k=settings.RAG_TOP_K)
             rag_context = self.format_rag_context(rag_results)
             sources = self._extract_sources_from_rag(rag_results)
             

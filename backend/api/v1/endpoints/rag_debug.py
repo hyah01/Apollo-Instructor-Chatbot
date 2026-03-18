@@ -3,13 +3,25 @@
 
 """RAG debug endpoints - for testing RAG functionality."""
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Header, HTTPException
 from typing import Optional, Dict, Any
 
 from services.rag_service import RAGService
 from core.dependencies import get_rag_service
+from core.settings import settings
 
 router = APIRouter()
+
+def _require_admin_token(x_admin_token: Optional[str]) -> None:
+    """
+    Protect potentially costly/disruptive debug endpoints.
+    If RAG_ADMIN_TOKEN is not set, fail closed (endpoint disabled).
+    """
+    expected = settings.RAG_ADMIN_TOKEN
+    if not expected:
+        raise HTTPException(status_code=503, detail="RAG reindex endpoint is disabled")
+    if not x_admin_token or x_admin_token != expected:
+        raise HTTPException(status_code=401, detail="Unauthorized")
 
 
 @router.get("/status")
@@ -27,8 +39,12 @@ def rag_status(rag_service: RAGService = Depends(get_rag_service)) -> Dict[str, 
 
 
 @router.post("/reindex")
-def force_reindex(rag_service: RAGService = Depends(get_rag_service)) -> Dict[str, Any]:
+def force_reindex(
+    rag_service: RAGService = Depends(get_rag_service),
+    x_admin_token: Optional[str] = Header(None, alias="X-Admin-Token"),
+) -> Dict[str, Any]:
     """Force reindex all documents."""
+    _require_admin_token(x_admin_token)
     num_chunks = rag_service.load_and_index_documents()
     return {
         "status": "reindexed",

@@ -3,7 +3,6 @@
 
 """RAG service - handles document ingestion, embedding, and semantic retrieval."""
 
-import os
 import re
 import json
 import hashlib
@@ -11,8 +10,6 @@ from typing import List, Dict, Optional
 from pathlib import Path
 
 import chromadb
-from chromadb.config import Settings as ChromaSettings
-from openai import OpenAI
 from chromadb.utils import embedding_functions
 import logging
 
@@ -30,23 +27,32 @@ class RAGService:
     """RAG service for course document search and retrieval."""
     
     def __init__(self):
-        """Initialize ChromaDB and OpenAI clients."""
+        """
+        Initialize ChromaDB and OpenAI clients.
+        """
         self.docs_path = Path(settings.DOCS_PATH)
         self.hash_file_path = Path(settings.CHROMA_DB_PATH) / settings.HASH_FILE
         
-        self.openai_client = OpenAI(api_key=settings.OPENAI_API_KEY)
         self.chroma_client = chromadb.PersistentClient(path=settings.CHROMA_DB_PATH)
-        self.embedding_function = embedding_functions.OpenAIEmbeddingFunction(
-            api_key=settings.OPENAI_API_KEY, 
-            model_name=settings.EMBEDDING_MODEL
-        )
+        self.embedding_function = None
+        if settings.OPENAI_API_KEY:
+            self.embedding_function = embedding_functions.OpenAIEmbeddingFunction(
+                api_key=settings.OPENAI_API_KEY,
+                model_name=settings.EMBEDDING_MODEL,
+            )
         self.collection = self.chroma_client.get_or_create_collection(
             name=settings.COLLECTION_NAME,
-            embedding_function=self.embedding_function
+            embedding_function=self.embedding_function,
         )
     
     def initialize(self) -> None:
-        """Initialize RAG service - checks if reindexing is needed and loads documents."""
+        """
+        Initialize RAG service - checks if reindexing is needed and loads documents.
+        
+        :raises: RuntimeError: If OPENAI_API_KEY is not set
+        :raises: FileNotFoundError: If files are not found at the docs path
+        :raises: Exception: If an error occurs while initializing the RAG service
+        """
         logger.info(f"RAG Service initializing. Docs path: {self.docs_path}")
         logger.info(f"Docs path exists: {self.docs_path.exists()}")
         
@@ -54,6 +60,10 @@ class RAGService:
             files = list(self.docs_path.glob("*.md"))
             logger.info(f"Found {len(files)} markdown files: {[f.name for f in files]}")
         
+        if not settings.OPENAI_API_KEY:
+            logger.warning("OPENAI_API_KEY is not set; skipping RAG indexing on startup")
+            return
+
         try:
             if self._should_reindex():
                 logger.info("Reindexing required, starting document indexing...")
@@ -65,7 +75,13 @@ class RAGService:
             logger.error(f"Failed to initialize RAG service: {e}", exc_info=True)
     
     def _should_reindex(self) -> bool:
-        """Check if documents have changed and need reindexing by comparing hashes."""
+        """
+        Check if documents have changed and need reindexing by comparing hashes.
+        
+        :returns: True if documents have changed and need reindexing, False otherwise
+        :raises: FileNotFoundError: If hash file not found
+        :raises: Exception: If an error occurs while checking if documents need reindexing
+        """
         try:
             current_hash = self._calculate_docs_hash()
             stored_hash = self._load_stored_hash()
@@ -79,8 +95,9 @@ class RAGService:
         """
         Calculate a hash of all doc files.
         
-        Returns:
-            str: Hash of all doc files
+        :returns: Hash of all doc files
+        :raises: FileNotFoundError: If files not found at the docs path
+        :raises: Exception: If an error occurs while calculating the hash of all doc files
         """
         try:
             # Get all doc files
@@ -104,8 +121,8 @@ class RAGService:
         """
         Save the current docs hash to file.
         
-        Args:
-            hash_value: Hash of all doc files
+        :param hash_value: Hash of all doc files
+        :raises: Exception: If an error occurs while saving the current docs hash to file
         """
         # Create parent directories if needed
         self.hash_file_path.parent.mkdir(parents=True, exist_ok=True)
@@ -118,8 +135,9 @@ class RAGService:
         """
         Load the stored docs hash from file.
         
-        Returns:
-            Optional[str]: Hash of all doc files or None if file doesn't exist
+        :returns: Hash of all doc files or None if file doesn't exist
+        :raises: FileNotFoundError: If hash file not found
+        :raises: json.JSONDecodeError: If hash file is not valid JSON
         """
         try:
             with open(self.hash_file_path, "r") as f:
@@ -136,8 +154,9 @@ class RAGService:
         """
         Load all doc files, chunk them, and index in ChromaDB.
         
-        Returns:
-            int: Total number of chunks indexed
+        :returns: Total number of chunks indexed
+        :raises: FileNotFoundError: If files not found at the docs path
+        :raises: Exception: If an error occurs while loading and indexing documents
         """
         try:
             total_chunks = 0
@@ -191,40 +210,114 @@ class RAGService:
         except Exception as e:
             logger.error(f"Error indexing documents: {e}", exc_info=True)
             return 0
+
+    def _append_chunk(
+        chunk_content: str,
+        *,
+        section_id: str,
+        section_title: str,
+        section_number: int,
+        extra_metadata: Optional[Dict] = None,
+    ) -> None:
+        """
+        Append a chunk to the chunks list.
+
+        :param chunk_content: Content of the chunk
+        :param section_id: ID of the section
+        :param section_title: Title of the section
+        :param section_number: Number of the section
+        :param extra_metadata: Extra metadata to add to the chunk
+        """
+        if not chunk_content or not chunk_content.strip():
+            return
+        metadata = {
+            "course_id": course_id,
+            "section_id": section_id,
+            "section_title": section_title,
+            "section_number": section_number,
+            "source_file": source_file,
+        }
+        if extra_metadata:
+            metadata.update(extra_metadata)
+        chunks.append({"content": chunk_content.strip(), "metadata": metadata})
+
+    def _split_non_step_h2_sections(text: str) -> List[Dict[str, str]]:
+        """
+        Split a blob into sections using non-step H2 headings.
+
+        We intentionally do NOT split on step headings (## Section LDB-XXX-N: ...),
+        because those are handled by the main step chunker.
+
+        :param text: Text to split into sections
+        :returns: List of sections
+        :raises: Exception: If an error occurs while splitting the text into sections
+        """
+        # Capture lines like: "## Learning Objectives" but NOT "## Section LDB-..."
+        h2_pattern = r'(^## (?!Section\s+LDB-\d{3}-\d+:).+)$'
+        parts_local = re.split(h2_pattern, text, flags=re.MULTILINE)
+        sections: List[Dict[str, str]] = []
+
+        if not parts_local:
+            return sections
+
+        # Content before first H2 (could include H1 title and intro)
+        pre = parts_local[0].strip()
+        if pre:
+            sections.append({"title": "Introduction", "content": pre})
+
+        # Then alternating header + body
+        for j in range(1, len(parts_local), 2):
+            header_line = parts_local[j].strip()
+            body = parts_local[j + 1] if j + 1 < len(parts_local) else ""
+            title = header_line.replace("##", "", 1).strip() if header_line.startswith("##") else header_line
+            full = f"{header_line}\n{body.strip()}".strip()
+            if full:
+                sections.append({"title": title or "Untitled", "content": full})
+
+        return sections
     
     # Chunk document
     def _chunk_document(self, content: str, course_id: str, source_file: str) -> List[Dict]:
         """
         Split document into chunks by section headers.
         
-        Args:
-            content: Content of the document
-            course_id: Course ID
-            source_file: Source file name
-        
-        Returns:
-            List[Dict]: List of chunks
+        :param content: Content of the document
+        :param course_id: Course ID
+        :param source_file: Source file name
+        :returns: List of chunks
+        :raises: Exception: If an error occurs while chunking the document
         """
-        chunks = []
+        chunks: List[Dict] = []
         
         try:
+
             # Split content by section headers, keeping the headers in the result
             # Pattern captures the full header line for splitting
             split_pattern = r'(## Section LDB-\d{3}-\d+: .+)'
             parts = re.split(split_pattern, content, flags=re.MULTILINE)
             
-            # Handle intro content (before first section)
-            if parts[0].strip():
-                chunks.append({
-                    "content": parts[0].strip(),
-                    "metadata": {
-                        "course_id": course_id,
-                        "section_id": f"{course_id}-0",
-                        "section_title": "Introduction",
-                        "section_number": 0,
-                        "source_file": source_file
-                    }
-                })
+            # Handle preface content (before first step section):
+            # split by non-step H2 headings so prereqs/pitfalls/testing are retrievable.
+            preface = parts[0] if parts else ""
+            preface_sections = _split_non_step_h2_sections(preface)
+            if preface_sections:
+                for idx, sec in enumerate(preface_sections):
+                    if idx == 0 and sec["title"] == "Introduction":
+                        _append_chunk(
+                            sec["content"],
+                            section_id=f"{course_id}-0",
+                            section_title="Introduction",
+                            section_number=0,
+                            extra_metadata={"chunk_kind": "preface"},
+                        )
+                    else:
+                        _append_chunk(
+                            sec["content"],
+                            section_id=f"{course_id}-preface-{idx}",
+                            section_title=sec["title"],
+                            section_number=0,
+                            extra_metadata={"chunk_kind": "preface"},
+                        )
             
             # Process section pairs (header + content)
             for i in range(1, len(parts), 2):
@@ -241,17 +334,14 @@ class RAGService:
                     
                     # Combine header + content for full section chunk
                     full_content = header + "\n" + section_content.strip()
-                    
-                    chunks.append({
-                        "content": full_content,
-                        "metadata": {
-                            "course_id": course_id,
-                            "section_id": f"{section_course}-{section_num}",
-                            "section_title": section_title,
-                            "section_number": int(section_num),
-                            "source_file": source_file
-                        }
-                    })
+
+                    _append_chunk(
+                        full_content,
+                        section_id=f"{section_course}-{section_num}",
+                        section_title=section_title,
+                        section_number=int(section_num),
+                        extra_metadata={"chunk_kind": "step"},
+                    )
             
             logger.info(f"Chunked {source_file} into {len(chunks)} sections")
             return chunks
@@ -270,13 +360,11 @@ class RAGService:
         """
         Retrieve relevant document chunks for a query.
         
-        Args:
-            query: User's question
-            course_id: Optional course filter (e.g., "LDB-005")
-            top_k: Number of results to return
-        
-        Returns:
-            List of dicts with keys: content, metadata, score
+        :param query: User's question
+        :param course_id: Optional course filter (e.g., "LDB-005")
+        :param top_k: Number of results to return
+        :returns: List of dicts with keys: content, metadata, score
+        :raises: Exception: If an error occurs while retrieving the document chunks
         """
         try:
             # Query collection for relevant chunks
@@ -312,7 +400,6 @@ class RAGService:
                 filtered_results = results.copy()
             
 
-            logger.info(f"Filtered Results: {filtered_results}")
             return filtered_results
             
         except Exception as e:
@@ -324,11 +411,8 @@ class RAGService:
         """
         Try to detect which course the user is asking about.
 
-        Args:
-            query: User's question
-        
-        Returns:
-            Optional[str]: Course ID if detected, None otherwise
+        :param query: User's question
+        :returns: Course ID if detected, None otherwise
         """
         # Pattern 1: LDB-XXX or LDB XXX (case insensitive, dash or space)
         # Matches: "LDB-005", "ldb-005", "LDB 005", "ldb 005"
